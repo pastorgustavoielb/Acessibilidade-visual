@@ -19,7 +19,12 @@ Atenção: o "A" de "Acessibilidade" é maiúsculo no endereço.
 3. Revise o texto: cada slide é separado por uma linha `---`.
    - `# Título` marca uma parte do culto (o título do slide do PowerPoint já vira isso).
    - `P:` (pastor), `L:` (leitor), `C:` / `Todos:` (congregação). As falas da congregação ficam destacadas.
-4. Clique em **Gerar link de leitura** e envie o link pelo WhatsApp.
+4. Clique em **Publicar no link fixo**. Em 1 ou 2 minutos, o link fixo
+   (https://pastorgustavoielb.github.io/Acessibilidade-visual/) passa a mostrar a nova liturgia.
+   - Na primeira vez em cada computador, a página pede uma chave do GitHub (token *fine-grained*
+     com permissão **Contents: Read and write** só neste repositório). O passo a passo está na própria página.
+   - A liturgia publicada fica no arquivo `liturgia.json`, no branch `main`.
+   - Também dá para usar **Gerar link avulso**, que põe o texto dentro do próprio link e não precisa de chave.
 
 **Quem lê**
 
@@ -32,8 +37,8 @@ Abre o link no celular. A página tem:
 - **Ouvir**: lê o slide em voz alta (fone de ouvido recomendado).
 - A tela não apaga sozinha, e a página guarda as preferências e o ponto da leitura.
 
-A liturgia vai dentro do próprio link: nenhum servidor e nenhum cadastro são necessários.
-O último link aberto fica salvo no aparelho, então a página também funciona se for aberta de novo sem o link.
+O link fixo confere a cada 2 minutos (e sempre que a página volta para a tela) se há uma liturgia nova.
+Sem internet, ele mostra a última liturgia que recebeu.
 
 ## Publicação
 

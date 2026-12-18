@@ -295,30 +295,68 @@ const observador = new IntersectionObserver((ents) => {
 }, { root: main, rootMargin: "0px 0px -60% 0px" });
 
 // ---------- Início ----------
-async function iniciar() {
-  aplicarPref();
-  let codigo = location.hash.slice(1);
-  if (!codigo) codigo = localStorage.getItem("ultima-liturgia") || "";
-  if (!codigo) {
-    main.innerHTML = `<div class="vazio"><p>Nenhuma liturgia aberta.</p>
-      <p>Peça o link da liturgia a quem prepara o culto, ou <a href="preparar.html">prepare uma liturgia aqui</a>.</p></div>`;
-    return;
-  }
-  let dados;
-  try { dados = await decodificarLiturgia(codigo); }
-  catch { main.innerHTML = `<div class="vazio"><p>Não foi possível abrir este link. Ele pode estar incompleto — peça para enviarem de novo.</p></div>`; return; }
+function resumo(texto) { // identificador curto do conteúdo, para lembrar o ponto da leitura
+  let h = 0;
+  for (let i = 0; i < texto.length; i++) h = (h * 31 + texto.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
 
-  localStorage.setItem("ultima-liturgia", codigo);
-  if (!location.hash) history.replaceState(null, "", "#" + codigo);
-  chave = codigo.slice(-40);
+function aviso(html) {
+  $("barra").hidden = true; $("nav").hidden = true;
+  main.innerHTML = `<div class="vazio">${html}</div>`;
+}
+
+let jsonAtual = "";
+function exibir(dados) {
+  const json = JSON.stringify(dados);
+  if (json === jsonAtual) return;
+  jsonAtual = json;
+  chave = resumo(json);
   slides = dados.s || [];
-  if (dados.t) { $("titulo").textContent = dados.t; document.title = dados.t; }
+  if (!slides.length) return aviso("<p>A liturgia ainda não foi publicada.</p>");
+  $("titulo").textContent = dados.t || "";
+  document.title = dados.t || "Liturgia";
   main.innerHTML = "";
   slides.forEach((s, i) => { const el = montarSlide(s, i); main.appendChild(el); observador.observe(el); });
   $("barra").hidden = false;
   $("nav").hidden = false;
   mostrar(+localStorage.getItem("pos-" + chave) || 0);
   manterTelaAcesa();
+}
+
+// Link fixo: busca a liturgia publicada (liturgia.json) e confere de tempos em tempos se mudou.
+async function buscarPublicada() {
+  try {
+    const r = await fetch("liturgia.json?t=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const dados = await r.json();
+    localStorage.setItem("liturgia-fixa", JSON.stringify(dados));
+    return dados;
+  } catch {
+    const guardada = localStorage.getItem("liturgia-fixa"); // sem internet: usa a última recebida
+    return guardada ? JSON.parse(guardada) : null;
+  }
+}
+
+async function iniciar() {
+  aplicarPref();
+  const codigo = location.hash.slice(1);
+  if (codigo) { // link específico gerado na página de preparação
+    try { exibir(await decodificarLiturgia(codigo)); }
+    catch { aviso("<p>Não foi possível abrir este link. Ele pode estar incompleto — peça para enviarem de novo.</p>"); }
+    return;
+  }
+  const dados = await buscarPublicada();
+  if (!dados) return aviso(`<p>A liturgia ainda não foi publicada.</p>
+    <p>Quem prepara o culto pode publicar em <a href="preparar.html">preparar.html</a>.</p>`);
+  exibir(dados);
+  const atualizar = async () => {
+    if (document.visibilityState !== "visible") return;
+    const novos = await buscarPublicada();
+    if (novos) exibir(novos);
+  };
+  document.addEventListener("visibilitychange", atualizar);
+  setInterval(atualizar, 120000);
 }
 window.addEventListener("hashchange", () => location.reload());
 iniciar();

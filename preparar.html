@@ -23,6 +23,13 @@
   #status { font-weight: 600; }
   #resultado { display: none; margin-top: 24px; background: #fff; border: 2px solid #1d1d1d; border-radius: 10px; padding: 16px; }
   #link { font-family: ui-monospace, monospace; font-size: 14px; }
+  .caixa { background: #fff; border: 2px solid #ccc; border-radius: 10px; padding: 4px 16px 16px; margin-top: 18px; }
+  .caixa h2 { font-size: 1.25rem; margin: 12px 0 4px; }
+  .caixa input[type=text], .caixa input[type=password] { flex: 1; min-width: 220px; width: auto; }
+  details { margin-top: 14px; font-size: 16px; }
+  summary { cursor: pointer; font-weight: 700; }
+  .pequeno { font-size: 14px; color: #555; }
+  #contagem { margin: 6px 0 0; color: #555; }
   .previa { margin-top: 12px; display: grid; gap: 8px; max-height: 340px; overflow: auto; }
   .previa div { background: #111; color: #ffd400; padding: 8px 12px; border-radius: 6px; white-space: pre-wrap; font-size: 15px; }
   .previa small { color: #aaa; display: block; }
@@ -53,10 +60,38 @@
   <label for="texto">Texto da liturgia</label>
   <textarea id="texto" spellcheck="true" placeholder="# Invocação&#10;P: Em nome do Pai, do Filho e do Espírito Santo.&#10;C: Amém.&#10;---&#10;# Confissão de pecados&#10;..."></textarea>
 
-  <div class="linha">
-    <button id="gerar" class="principal" type="button">Gerar link de leitura</button>
-    <span id="contagem"></span>
-  </div>
+  <p id="contagem"></p>
+
+  <section class="caixa">
+    <h2>Link fixo (recomendado)</h2>
+    <p>A pessoa guarda sempre o mesmo link e ele mostra a última liturgia que você publicou:</p>
+    <div class="linha"><input id="linkFixo" type="text" readonly aria-label="Link fixo"> <button id="copiarFixo" type="button">Copiar</button></div>
+    <div class="linha">
+      <button id="publicar" class="principal" type="button">Publicar no link fixo</button>
+      <span id="statusPub" role="status"></span>
+    </div>
+    <details id="cfg">
+      <summary>Configurar a chave do GitHub (só na primeira vez neste computador)</summary>
+      <ol>
+        <li>Entre no GitHub e abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Novo token (fine-grained)</a>.</li>
+        <li><b>Token name:</b> “Liturgia acessível”. <b>Expiration:</b> escolha a mais longa que aparecer.</li>
+        <li><b>Repository access:</b> “Only select repositories” → <code id="nomeRepo"></code>.</li>
+        <li><b>Permissions → Repository permissions → Contents:</b> “Read and write”.</li>
+        <li>Clique em <b>Generate token</b>, copie o código (começa com <code>github_pat_</code>) e cole abaixo.</li>
+      </ol>
+      <div class="linha">
+        <input id="token" type="password" placeholder="github_pat_..." aria-label="Chave do GitHub" autocomplete="off">
+        <button id="salvarToken" type="button">Salvar chave</button>
+      </div>
+      <p class="pequeno">A chave fica guardada só neste navegador e só consegue alterar este repositório.</p>
+    </details>
+  </section>
+
+  <section class="caixa">
+    <h2>Link avulso</h2>
+    <p>Gera um link só para esta liturgia, com o texto dentro do próprio link.</p>
+    <button id="gerar" type="button">Gerar link avulso</button>
+  </section>
 
   <section id="resultado" aria-live="polite">
     <strong>Pronto! Envie este link para a pessoa (por WhatsApp, por exemplo):</strong>
@@ -160,6 +195,62 @@ $("gerar").onclick = async () => {
   });
   $("resultado").style.display = "block";
   $("resultado").scrollIntoView({ behavior: "smooth" });
+};
+
+// ---------- Link fixo (publica liturgia.json no repositório via API do GitHub) ----------
+const dono = location.hostname.endsWith(".github.io") ? location.hostname.split(".")[0] : "pastorgustavoielb";
+const repo = location.hostname.endsWith(".github.io") ? location.pathname.split("/")[1] : "Acessibilidade-visual";
+$("nomeRepo").textContent = `${dono}/${repo}`;
+$("linkFixo").value = new URL("./", location.href).href;
+$("copiarFixo").onclick = async () => {
+  try { await navigator.clipboard.writeText($("linkFixo").value); } catch { $("linkFixo").select(); document.execCommand("copy"); }
+  $("copiarFixo").textContent = "Copiado ✔";
+  setTimeout(() => ($("copiarFixo").textContent = "Copiar"), 2000);
+};
+$("token").value = localStorage.getItem("gh-token") ? "••••••••" : "";
+if (!localStorage.getItem("gh-token")) $("cfg").open = true;
+$("salvarToken").onclick = () => {
+  const t = $("token").value.trim();
+  if (!t || t.startsWith("•")) return;
+  localStorage.setItem("gh-token", t);
+  $("token").value = "••••••••";
+  $("cfg").open = false;
+  $("statusPub").textContent = "Chave salva. Agora é só publicar.";
+};
+
+function utf8ParaBase64(texto) {
+  const bytes = new TextEncoder().encode(texto);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+$("publicar").onclick = async () => {
+  const slides = interpretarLiturgia(texto.value);
+  if (!slides.length) { alert("Escreva ou importe o texto da liturgia primeiro."); return; }
+  const token = localStorage.getItem("gh-token");
+  if (!token) { $("cfg").open = true; $("statusPub").textContent = "Configure a chave do GitHub primeiro (abaixo)."; return; }
+  const api = `https://api.github.com/repos/${dono}/${repo}/contents/liturgia.json`;
+  const cab = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" };
+  $("publicar").disabled = true;
+  $("statusPub").textContent = "Publicando…";
+  try {
+    const atual = await fetch(api + "?ref=main&t=" + Date.now(), { headers: cab, cache: "no-store" });
+    if (atual.status === 401) throw new Error("a chave do GitHub é inválida ou venceu. Crie outra e salve de novo.");
+    const sha = atual.ok ? (await atual.json()).sha : undefined;
+    const conteudo = JSON.stringify({ t: titulo.value.trim(), s: slides }, null, 1);
+    const r = await fetch(api, {
+      method: "PUT", headers: cab,
+      body: JSON.stringify({ message: "Publica liturgia: " + (titulo.value.trim() || "sem título"), content: utf8ParaBase64(conteudo), sha, branch: "main" }),
+    });
+    if (r.status === 401 || r.status === 403 || r.status === 404) throw new Error("a chave não tem permissão para alterar este repositório (confira o passo “Contents: Read and write”).");
+    if (!r.ok) throw new Error("o GitHub respondeu " + r.status + ".");
+    $("statusPub").textContent = "✔ Publicado! Em 1 ou 2 minutos o link fixo mostra a nova liturgia.";
+  } catch (err) {
+    $("statusPub").textContent = "Não foi possível publicar: " + err.message;
+    if (/chave/.test(err.message)) $("cfg").open = true;
+  }
+  $("publicar").disabled = false;
 };
 
 $("copiar").onclick = async () => {
