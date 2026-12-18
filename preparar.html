@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preparar liturgia acessível</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 18px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f4f1ea; color: #1d1d1d; }
+  main { max-width: 860px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  .sub { color: #555; margin: 0 0 24px; }
+  label { display: block; font-weight: 700; margin: 18px 0 6px; }
+  input[type=text], textarea { width: 100%; font: inherit; padding: 10px 12px; border: 2px solid #bbb; border-radius: 8px; background: #fff; }
+  textarea { min-height: 380px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 16px; }
+  input:focus, textarea:focus { outline: 3px solid #2b6cb0; border-color: #2b6cb0; }
+  .linha { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+  button, .botao { font: inherit; font-weight: 700; padding: 10px 18px; border-radius: 8px; border: 2px solid #1d1d1d; background: #fff; color: #1d1d1d; cursor: pointer; text-decoration: none; display: inline-block; }
+  button.principal { background: #1d1d1d; color: #ffd400; }
+  button:disabled { opacity: .5; cursor: default; }
+  .dica { background: #fff; border-left: 5px solid #ffd400; padding: 12px 16px; border-radius: 6px; font-size: 16px; }
+  .dica code { background: #eee; padding: 1px 5px; border-radius: 4px; }
+  #status { font-weight: 600; }
+  #resultado { display: none; margin-top: 24px; background: #fff; border: 2px solid #1d1d1d; border-radius: 10px; padding: 16px; }
+  #link { font-family: ui-monospace, monospace; font-size: 14px; }
+  .previa { margin-top: 12px; display: grid; gap: 8px; max-height: 340px; overflow: auto; }
+  .previa div { background: #111; color: #ffd400; padding: 8px 12px; border-radius: 6px; white-space: pre-wrap; font-size: 15px; }
+  .previa small { color: #aaa; display: block; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Preparar liturgia acessível</h1>
+  <p class="sub">Transforme os slides do culto em uma página de leitura com letras grandes e alto contraste, para abrir no celular ou tablet.</p>
+
+  <div class="dica">
+    <strong>Como escrever:</strong> separe cada slide com uma linha contendo <code>---</code>
+    (ou deixe uma linha em branco entre os slides).
+    Use <code># Título</code> para marcar partes do culto e <code>P:</code> / <code>C:</code> / <code>Todos:</code> para quem fala.
+    As falas da congregação ficam destacadas.
+  </div>
+
+  <label for="titulo">Título do culto</label>
+  <input id="titulo" type="text" placeholder="Ex.: Culto do 4º Domingo de Advento – 20/12/2026">
+
+  <div class="linha">
+    <button id="importar" type="button">Importar slides (.pptx ou .txt)</button>
+    <input id="arquivo" type="file" accept=".pptx,.txt" hidden>
+    <button id="exemplo" type="button">Ver um exemplo</button>
+    <span id="status" role="status"></span>
+  </div>
+
+  <label for="texto">Texto da liturgia</label>
+  <textarea id="texto" spellcheck="true" placeholder="# Invocação&#10;P: Em nome do Pai, do Filho e do Espírito Santo.&#10;C: Amém.&#10;---&#10;# Confissão de pecados&#10;..."></textarea>
+
+  <div class="linha">
+    <button id="gerar" class="principal" type="button">Gerar link de leitura</button>
+    <span id="contagem"></span>
+  </div>
+
+  <section id="resultado" aria-live="polite">
+    <strong>Pronto! Envie este link para a pessoa (por WhatsApp, por exemplo):</strong>
+    <div class="linha">
+      <input id="link" type="text" readonly aria-label="Link de leitura">
+    </div>
+    <div class="linha">
+      <button id="copiar" type="button">Copiar link</button>
+      <button id="compartilhar" type="button" hidden>Compartilhar…</button>
+      <a id="abrir" class="botao" target="_blank" rel="noopener">Abrir página de leitura</a>
+    </div>
+    <div class="previa" id="previa"></div>
+  </section>
+</main>
+
+<script src="comum.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const titulo = $("titulo"), texto = $("texto");
+
+const EXEMPLO = `# Invocação
+P: Em nome do Pai, do Filho e do Espírito Santo.
+C: Amém.
+---
+# Confissão de pecados
+P: Confessemos os nossos pecados a Deus, nosso Pai.
+Todos: Deus todo-poderoso e misericordioso, nós, pobres pecadores, confessamos que somos por natureza pecadores e impuros...
+---
+# Absolvição
+P: Deus todo-poderoso teve misericórdia de nós e deu seu único Filho para morrer por nós...
+C: Amém.
+---
+# Hino 123 – Castelo forte
+1. Castelo forte é nosso Deus,
+espada e bom escudo;
+com seu poder defende os seus
+em todo transe agudo.
+---
+# Leitura do Evangelho – Lucas 1.26-38
+P: O Senhor esteja convosco.
+C: E também contigo.`;
+
+// Rascunho salvo automaticamente
+titulo.value = localStorage.getItem("rascunho-titulo") || "";
+texto.value = localStorage.getItem("rascunho-texto") || "";
+function salvar() {
+  localStorage.setItem("rascunho-titulo", titulo.value);
+  localStorage.setItem("rascunho-texto", texto.value);
+  const n = interpretarLiturgia(texto.value).length;
+  $("contagem").textContent = n ? `${n} slide${n > 1 ? "s" : ""}` : "";
+}
+titulo.addEventListener("input", salvar);
+texto.addEventListener("input", salvar);
+salvar();
+
+$("exemplo").onclick = () => {
+  if (texto.value.trim() && !confirm("Substituir o texto atual pelo exemplo?")) return;
+  titulo.value = "Exemplo de liturgia";
+  texto.value = EXEMPLO;
+  salvar();
+};
+
+$("importar").onclick = () => $("arquivo").click();
+$("arquivo").onchange = async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  $("status").textContent = "Lendo arquivo…";
+  try {
+    let slides;
+    if (/\.pptx$/i.test(f.name)) slides = await extrairTextoPptx(await f.arrayBuffer());
+    else slides = interpretarLiturgia(await f.text());
+    if (!slides.length) throw new Error("Nenhum texto encontrado nos slides.");
+    if (texto.value.trim() && !confirm("Substituir o texto atual pelo conteúdo do arquivo?")) {
+      $("status").textContent = "";
+      return;
+    }
+    texto.value = slides.join("\n---\n");
+    if (!titulo.value.trim()) titulo.value = f.name.replace(/\.(pptx|txt)$/i, "");
+    salvar();
+    $("status").textContent = `✔ ${slides.length} slides importados. Revise o texto abaixo.`;
+  } catch (err) {
+    $("status").textContent = "Não foi possível ler o arquivo: " + err.message;
+  }
+  e.target.value = "";
+};
+
+$("gerar").onclick = async () => {
+  const slides = interpretarLiturgia(texto.value);
+  if (!slides.length) { alert("Escreva ou importe o texto da liturgia primeiro."); return; }
+  const codigo = await codificarLiturgia({ t: titulo.value.trim(), s: slides });
+  const url = new URL("index.html", location.href);
+  url.hash = codigo;
+  $("link").value = url.href;
+  $("abrir").href = url.href;
+  $("previa").innerHTML = "";
+  slides.forEach((s, i) => {
+    const d = document.createElement("div");
+    d.innerHTML = `<small>Slide ${i + 1}</small>`;
+    d.appendChild(document.createTextNode(s));
+    $("previa").appendChild(d);
+  });
+  $("resultado").style.display = "block";
+  $("resultado").scrollIntoView({ behavior: "smooth" });
+};
+
+$("copiar").onclick = async () => {
+  try { await navigator.clipboard.writeText($("link").value); }
+  catch { $("link").select(); document.execCommand("copy"); }
+  $("copiar").textContent = "Copiado ✔";
+  setTimeout(() => ($("copiar").textContent = "Copiar link"), 2000);
+};
+
+if (navigator.share) {
+  $("compartilhar").hidden = false;
+  $("compartilhar").onclick = () =>
+    navigator.share({ title: titulo.value || "Liturgia", url: $("link").value }).catch(() => {});
+}
+</script>
+</body>
+</html>
