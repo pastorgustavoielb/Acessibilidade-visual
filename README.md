@@ -22,7 +22,7 @@ Atenção: o "A" de "Acessibilidade" é maiúsculo no endereço.
 4. Clique em **Publicar no link fixo**. Em 1 ou 2 minutos, o link fixo
    (https://pastorgustavoielb.github.io/Acessibilidade-visual/) passa a mostrar a nova liturgia.
    - Na primeira vez em cada computador, a página pede uma chave do GitHub (token *fine-grained*
-     com permissão **Contents: Read and write** só neste repositório). O passo a passo está na própria página.
+     só para este repositório; em *Permissions → Add permissions*, adicione **Contents** com acesso **Read and write**). O passo a passo está na própria página.
    - A liturgia publicada fica no arquivo `liturgia.json`, no branch `main`.
    - Também dá para usar **Gerar link avulso**, que põe o texto dentro do próprio link e não precisa de chave.
 
