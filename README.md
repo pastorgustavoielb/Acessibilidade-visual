@@ -3,11 +3,18 @@
 Transforma os slides do culto em uma página de leitura para pessoas com baixa visão,
 para abrir no celular ou tablet durante o culto.
 
+## Endereços
+
+- Preparar a liturgia: https://pastorgustavoielb.github.io/Acessibilidade-visual/preparar.html
+- Página de leitura: https://pastorgustavoielb.github.io/Acessibilidade-visual/
+
+Atenção: o "A" de "Acessibilidade" é maiúsculo no endereço.
+
 ## Como usar
 
 **Quem prepara o culto**
 
-1. Abra `preparar.html`.
+1. Abra a página de preparação (endereço acima).
 2. Clique em **Importar slides** e escolha o `.pptx` do culto (ou cole o texto).
 3. Revise o texto: cada slide é separado por uma linha `---`.
    - `# Título` marca uma parte do culto (o título do slide do PowerPoint já vira isso).
