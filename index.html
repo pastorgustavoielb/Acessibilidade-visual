@@ -131,8 +131,11 @@ function aplicarPref() {
 }
 
 // ---------- Montagem dos slides ----------
-const RX_CONG = /^(C|T|Todos|Congregação|Congregacao|Comunidade|Povo)\s*:\s*/i;
-const RX_MIN  = /^(P|L|Pastor|Pastora|Ministro|Liturgo|Leitor|Leitora|Dirigente)\s*:\s*/i;
+// Aceita "C:" e também "C." (abreviação usada nas Ordens de Culto: O., C., T.)
+const RX_CONG = /^(?:([CT])\.|(C|T|Todos|Congregação|Congregacao|Comunidade|Povo)\s*:)\s*/i;
+const RX_MIN  = /^(?:([OPL])\.|(O|P|L|Oficiante|Pastor|Pastora|Ministro|Liturgo|Leitor|Leitora|Dirigente)\s*:)\s*/i;
+const SIGLAS = { c: "Congregação", t: "Todos", o: "Oficiante", p: "Pastor", l: "Leitor" };
+const quem = (m) => { const q = m[1] || m[2]; return SIGLAS[q.toLowerCase()] || q; };
 
 function montarSlide(texto, i) {
   const el = document.createElement("section");
@@ -155,11 +158,11 @@ function montarSlide(texto, i) {
     let m;
     if ((m = linha.match(RX_CONG))) {
       grupo = "congregacao";
-      p.innerHTML = `<span class="quem">${/^c$/i.test(m[1]) ? "Congregação" : m[1]}</span>`;
+      p.innerHTML = `<span class="quem">${quem(m)}</span>`;
       p.appendChild(document.createTextNode(linha.slice(m[0].length)));
     } else if ((m = linha.match(RX_MIN))) {
       grupo = "ministro";
-      p.innerHTML = `<span class="quem">${/^p$/i.test(m[1]) ? "Pastor" : /^l$/i.test(m[1]) ? "Leitor" : m[1]}</span>`;
+      p.innerHTML = `<span class="quem">${quem(m)}</span>`;
       p.appendChild(document.createTextNode(linha.slice(m[0].length)));
     } else {
       p.textContent = linha;
@@ -192,8 +195,8 @@ function mostrar(i, rolar = true) {
 let falando = false;
 function textoParaFala(t) {
   return t.split("\n").map((l) => l.trim().replace(/^#+\s*/, "")
-    .replace(/^C\s*:/i, "Congregação:").replace(/^P\s*:/i, "Pastor:").replace(/^L\s*:/i, "Leitor:").replace(/^T\s*:/i, "Todos:"))
-    .filter(Boolean).join(".\n");
+    .replace(RX_CONG, (...g) => quem(g) + ": ").replace(RX_MIN, (...g) => quem(g) + ": "))
+    .filter(Boolean).map((l) => (/[.!?:;,]$/.test(l) ? l : l + ".")).join("\n");
 }
 function falar() {
   speechSynthesis.cancel();
